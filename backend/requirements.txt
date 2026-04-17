@@ -1,8 +1,13 @@
 fastapi>=0.115.5
 uvicorn[standard]>=0.32.1
-anthropic>=0.40.0
 pydantic>=2.11.0
+pydantic-settings>=2.0.0
 python-multipart>=0.0.18
 httpx>=0.25.0
 chromadb>=0.5.0
 sentence-transformers>=3.0.0
+pypdf
+python-docx
+pdfplumber
+Werkzeug>=3.0.0
+pytest

@@ -218,12 +218,116 @@
     </div>
   </div>
 
-  <!-- ══ LEARNING VIEW ══ -->
+  <!-- ══ KNOWLEDGE / INTELLIGENCE HUB ══ -->
   <div class="view" id="view-learn">
-    <div class="coming-soon">
-      <div class="cs-icon">◈</div>
-      <h2>Learning Mode</h2>
-      <p>Coming in Stage 4 — RAG knowledge retrieval, document ingestion, and AI-powered study assistance.</p>
+    <input type="file" id="fileInput" accept=".pdf,.txt,.md,.docx" style="display:none"/>
+
+    <!-- Top command bar -->
+    <div class="kb-topbar">
+      <div class="kb-modes">
+        <button class="kb-mode-btn active" id="modeChat" data-mode="chat">
+          <span class="kb-mode-icon">◎</span><span>Chat</span>
+        </button>
+        <button class="kb-mode-btn" id="modeSearch" data-mode="search">
+          <span class="kb-mode-icon">⊕</span><span>Web Search</span>
+        </button>
+        <button class="kb-mode-btn" id="modeDocs" data-mode="docs">
+          <span class="kb-mode-icon">◈</span><span>My Docs</span>
+          <span class="kb-doc-count hidden" id="kbDocCount">0</span>
+        </button>
+      </div>
+      <div class="kb-upload-btn" id="kbUploadBtn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Upload
+      </div>
+    </div>
+
+    <!-- Upload progress bar (full width, below topbar) -->
+    <div class="kb-upload-progress hidden" id="uploadProgress">
+      <div class="kb-upload-bar-fill" id="uploadBarFill"></div>
+      <span id="uploadStatus">Processing…</span>
+    </div>
+
+    <!-- ── CHAT MODE ── -->
+    <div class="kb-panel active" id="panel-chat">
+      <div class="kb-chat-messages" id="kbMessages">
+        <div class="kb-welcome">
+          <div class="kb-welcome-orb"></div>
+          <h2 class="kb-welcome-title">Intelligence Hub</h2>
+          <p class="kb-welcome-sub">Ask anything. I can reason over your documents and search the web in real time.</p>
+          <div class="kb-suggestions">
+            <button class="kb-suggestion" data-q="What are the key points in my uploaded documents?">◈ Summarize my docs</button>
+            <button class="kb-suggestion" data-q="Search: what are the biggest tech trends in 2026?">⊕ Tech trends 2026</button>
+            <button class="kb-suggestion" data-q="Search: what is happening in AI this week?">⊕ AI news this week</button>
+            <button class="kb-suggestion" data-q="Search: best productivity methods for deep work">◎ Deep work methods</button>
+          </div>
+        </div>
+      </div>
+      <div class="kb-input-wrap">
+        <div class="kb-input-row">
+          <div class="kb-input-box">
+            <textarea id="kbInput" placeholder="Ask anything — docs, web, ideas…" rows="1"></textarea>
+            <div class="kb-input-tags">
+              <span class="kb-tag" id="kbTagDocs" title="Includes your docs">◈ Docs</span>
+              <span class="kb-tag active" id="kbTagWeb" title="Web search active">⊕ Web</span>
+            </div>
+          </div>
+          <button class="kb-send-btn" id="kbSendBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+        <div class="kb-input-hint">Press Enter to send · Shift+Enter for new line</div>
+      </div>
+    </div>
+
+    <!-- ── WEB SEARCH MODE ── -->
+    <div class="kb-panel" id="panel-search">
+      <div class="kb-search-hero">
+        <div class="kb-search-globe">⊕</div>
+        <h3>Real-Time Web Search</h3>
+        <p>Utopia searches the web and synthesizes answers for you</p>
+        <div class="kb-search-bar">
+          <input type="text" id="webSearchInput" placeholder="Search anything in the world…"/>
+          <button class="teal-btn" id="webSearchBtn">Search</button>
+        </div>
+      </div>
+      <div class="kb-search-results" id="webSearchResults"></div>
+    </div>
+
+    <!-- ── DOCS MODE ── -->
+    <div class="kb-panel" id="panel-docs">
+      <div class="kb-docs-header">
+        <div>
+          <h3 class="kb-docs-title">Your Knowledge Base</h3>
+          <p class="kb-docs-sub" id="kbDocsSubtitle">Upload documents, Utopia reads and remembers them</p>
+        </div>
+        <button class="teal-btn" id="kbUploadBtn2">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Add Document
+        </button>
+      </div>
+
+      <!-- Drop zone -->
+      <div class="kb-dropzone" id="uploadZone">
+        <div class="kb-dropzone-icon">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <p class="kb-dropzone-text">Drag files here or click to browse</p>
+        <p class="kb-dropzone-types">PDF · TXT · Markdown · DOCX · up to 20MB</p>
+      </div>
+
+      <!-- Doc grid -->
+      <div class="kb-doc-grid" id="docList"></div>
+
+      <!-- Doc ask -->
+      <div class="kb-doc-ask hidden" id="kbDocAsk">
+        <div class="kb-doc-ask-label">Ask about your documents</div>
+        <div class="kb-search-bar" style="margin-top:0.5rem">
+          <input type="text" id="docAskInput" placeholder="What does it say about…?"/>
+          <button class="teal-btn" id="docAskBtn">Ask</button>
+        </div>
+        <div class="kb-doc-ask-result" id="docAskResult"></div>
+      </div>
     </div>
   </div>
 

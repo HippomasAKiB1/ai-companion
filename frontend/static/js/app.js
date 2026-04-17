@@ -70,6 +70,7 @@ const charDisplay = document.getElementById('charDisplay');
 //  VIEW SWITCHING
 // ══════════════════════════════════════════════════════════════
 function initViews() {
+  let knowledgeInited = false;
   document.querySelectorAll('.nav-pill').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.nav-pill').forEach(b=>b.classList.remove('active'));
@@ -77,6 +78,13 @@ function initViews() {
       document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
       document.getElementById(`view-${btn.dataset.view}`).classList.add('active');
       if (btn.dataset.view === 'planner') loadPlanner();
+      if (btn.dataset.view === 'learn') {
+        if (!knowledgeInited) {
+          initKnowledge();
+          knowledgeInited = true;
+        }
+        loadDocuments();
+      }
     });
   });
 }
@@ -616,7 +624,7 @@ async function saveReminder() {
 
 async function removeReminder(id){await fetch(`/api/reminders/${id}`,{method:'DELETE'});await loadPlanner();}
 
-function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');}
 
 // ══════════════════════════════════════════════════════════════
 //  INIT
@@ -629,3 +637,353 @@ function init() {
 }
 
 init();
+
+
+
+// ══════════════════════════════════════════════════════════════
+//  STAGE 4 — INTELLIGENCE HUB
+// ══════════════════════════════════════════════════════════════
+
+const kb = {
+  mode:       'chat',     // chat | search | docs
+  docsActive: true,
+  webActive:  true,
+  sending:    false,
+  inited:     false,
+};
+
+// ── Init ──────────────────────────────────────────────────────
+function initKnowledge() {
+  if (kb.inited) return;
+  kb.inited = true;
+
+  // Mode buttons
+  document.querySelectorAll('.kb-mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchKbPanel(btn.dataset.mode));
+  });
+
+  // Upload triggers
+  const fileInput = document.getElementById('fileInput');
+  document.getElementById('kbUploadBtn').addEventListener('click',  () => fileInput.click());
+  document.getElementById('kbUploadBtn2').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => {
+    if (e.target.files[0]) { uploadFile(e.target.files[0]); e.target.value = ''; }
+  });
+
+  // Drop zone
+  const zone = document.getElementById('uploadZone');
+  zone.addEventListener('click',    () => fileInput.click());
+  zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('drag-over'); });
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+  });
+
+  // KB chat input
+  const kbInput = document.getElementById('kbInput');
+  kbInput.addEventListener('input', autoResizeKb);
+  kbInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendKbMessage(); }
+  });
+  document.getElementById('kbSendBtn').addEventListener('click', sendKbMessage);
+
+  // Tag toggles
+  document.getElementById('kbTagDocs').addEventListener('click', () => {
+    kb.docsActive = !kb.docsActive;
+    document.getElementById('kbTagDocs').classList.toggle('active', kb.docsActive);
+  });
+  document.getElementById('kbTagWeb').addEventListener('click', () => {
+    kb.webActive = !kb.webActive;
+    document.getElementById('kbTagWeb').classList.toggle('active', kb.webActive);
+  });
+
+  // Suggestion chips
+  document.querySelectorAll('.kb-suggestion').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('kbInput').value = btn.dataset.q;
+      sendKbMessage();
+    });
+  });
+
+  // Web search panel
+  document.getElementById('webSearchBtn').addEventListener('click', doWebSearch);
+  document.getElementById('webSearchInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doWebSearch();
+  });
+
+  // Doc ask
+  document.getElementById('docAskBtn').addEventListener('click', doDocAsk);
+  document.getElementById('docAskInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doDocAsk();
+  });
+}
+
+function autoResizeKb() {
+  const ta = document.getElementById('kbInput');
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 140) + 'px';
+}
+
+function switchKbPanel(mode) {
+  kb.mode = mode;
+  document.querySelectorAll('.kb-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  document.querySelectorAll('.kb-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`panel-${mode}`).classList.add('active');
+  if (mode === 'docs') loadDocuments();
+}
+
+// ── KB Chat ───────────────────────────────────────────────────
+async function sendKbMessage() {
+  const input = document.getElementById('kbInput');
+  const text  = input.value.trim();
+  if (!text || kb.sending) return;
+
+  // Hide welcome screen
+  const welcome = document.querySelector('.kb-welcome');
+  if (welcome) welcome.style.display = 'none';
+
+  appendKbMessage('user', text);
+  input.value = ''; input.style.height = 'auto';
+  kb.sending = true;
+  document.getElementById('kbSendBtn').disabled = true;
+
+  const typingEl = appendKbTyping();
+
+  try {
+    // Build message with context prefixes
+    let msg = text;
+    if (kb.webActive && !text.toLowerCase().startsWith('search')) {
+      msg = `Search and answer: ${text}`;
+    }
+
+    const res = await fetch('/api/chat', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({
+        message:    msg,
+        session_id: `kb_${state.userId}`,
+        user_id:    state.userId,
+      }),
+    });
+
+    typingEl.remove();
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    appendKbMessage('utopia', data.reply, { web: kb.webActive, docs: kb.docsActive });
+  } catch (e) {
+    typingEl.remove();
+    appendKbMessage('utopia', `Something went wrong: ${e.message}`);
+  } finally {
+    kb.sending = false;
+    document.getElementById('kbSendBtn').disabled = false;
+  }
+}
+
+function appendKbMessage(role, text, sources = {}) {
+  const msgs = document.getElementById('kbMessages');
+  const wrap = document.createElement('div');
+  wrap.className = `kb-msg ${role}`;
+
+  const avatar = document.createElement('div');
+  avatar.className = 'kb-msg-avatar';
+  avatar.innerHTML = role === 'user'
+    ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`
+    : 'U';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'kb-msg-bubble';
+  bubble.innerHTML = formatMessage(text);
+
+  // Source tags
+  if (role === 'utopia' && (sources.web || sources.docs)) {
+    const srcRow = document.createElement('div');
+    srcRow.className = 'kb-msg-source';
+    if (sources.web)  srcRow.innerHTML += `<span class="kb-msg-source-tag web">⊕ Web</span>`;
+    if (sources.docs) srcRow.innerHTML += `<span class="kb-msg-source-tag doc">◈ Docs</span>`;
+    bubble.appendChild(srcRow);
+  }
+
+  wrap.appendChild(avatar);
+  wrap.appendChild(bubble);
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+  return wrap;
+}
+
+function appendKbTyping() {
+  const msgs = document.getElementById('kbMessages');
+  const wrap = document.createElement('div');
+  wrap.className = 'kb-msg utopia kb-typing';
+  wrap.innerHTML = `<div class="kb-msg-avatar">U</div><div class="kb-msg-bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+  return wrap;
+}
+
+// ── Web Search Panel ──────────────────────────────────────────
+async function doWebSearch() {
+  const input   = document.getElementById('webSearchInput');
+  const query   = input.value.trim();
+  const results = document.getElementById('webSearchResults');
+  if (!query) return;
+
+  results.innerHTML = `<div class="kb-search-loading"><div class="typing-dots"><span></span><span></span><span></span></div><span>Searching the web…</span></div>`;
+
+  try {
+    const res  = await fetch('/api/chat', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({
+        message:    `Search: ${query}`,
+        session_id: `websearch_${state.userId}`,
+        user_id:    state.userId,
+      }),
+    });
+    const data = await res.json();
+    results.innerHTML = `
+      <div class="kb-search-card">
+        <div class="kb-search-card-label">⊕ Web result for: ${escHtml(query)}</div>
+        <div class="kb-search-card-text">${formatMessage(data.reply)}</div>
+      </div>`;
+  } catch (e) {
+    results.innerHTML = `<div class="kb-search-card" style="border-color:var(--red)"><div class="kb-search-card-text" style="color:var(--red)">Search failed: ${escHtml(e.message)}</div></div>`;
+  }
+}
+
+// ── Docs Panel ────────────────────────────────────────────────
+async function uploadFile(file) {
+  const MAX_MB = 20;
+  if (file.size > MAX_MB * 1024 * 1024) { showToast(`Max file size is ${MAX_MB}MB`, 'red'); return; }
+
+  const progress = document.getElementById('uploadProgress');
+  const barFill  = document.getElementById('uploadBarFill');
+  const statusEl = document.getElementById('uploadStatus');
+  progress.classList.remove('hidden');
+  barFill.style.width  = '20%';
+  statusEl.textContent = 'Reading…';
+
+  const form = new FormData();
+  form.append('file',    file);
+  form.append('user_id', state.userId);
+
+  try {
+    barFill.style.width  = '55%';
+    statusEl.textContent = 'Indexing…';
+    const res  = await fetch('/api/documents/upload', { method: 'POST', body: form });
+    const data = await res.json();
+    barFill.style.width = '100%';
+
+    if (!res.ok) {
+      showToast('Upload failed: ' + (data.detail || res.status), 'red');
+      statusEl.textContent = 'Failed';
+    } else {
+      statusEl.textContent = `Done — ${data.chunks} chunks`;
+      showToast(`"${file.name}" indexed ✦`, 'teal');
+      await loadDocuments();
+      // Switch to docs panel to show it
+      switchKbPanel('docs');
+    }
+  } catch (e) {
+    statusEl.textContent = 'Error';
+    showToast('Error: ' + e.message, 'red');
+  } finally {
+    setTimeout(() => { progress.classList.add('hidden'); barFill.style.width = '0%'; }, 3000);
+  }
+}
+
+async function loadDocuments() {
+  try {
+    const res  = await fetch(`/api/documents/${state.userId}`);
+    const data = await res.json();
+    renderDocuments(data.documents || []);
+  } catch {}
+}
+
+function renderDocuments(docs) {
+  const grid    = document.getElementById('docList');
+  const askBox  = document.getElementById('kbDocAsk');
+  const countEl = document.getElementById('kbDocCount');
+  const subtitle = document.getElementById('kbDocsSubtitle');
+
+  // Update badge
+  if (docs.length > 0) {
+    countEl.textContent = docs.length;
+    countEl.classList.remove('hidden');
+    askBox.classList.remove('hidden');
+    subtitle.textContent = `${docs.length} document${docs.length > 1 ? 's' : ''} indexed in your knowledge base`;
+  } else {
+    countEl.classList.add('hidden');
+    askBox.classList.add('hidden');
+    subtitle.textContent = 'Upload documents, Utopia reads and remembers them';
+  }
+
+  if (!docs.length) {
+    grid.innerHTML = '<div class="kb-empty-docs">No documents yet — upload one above</div>';
+    return;
+  }
+
+  const icons = { pdf: '📄', txt: '📝', md: '📋', docx: '📘' };
+  grid.innerHTML = docs.map(d => {
+    const ext  = (d.filename || '').split('.').pop().toLowerCase();
+    const icon = icons[ext] || '📄';
+    const date = d.uploaded ? new Date(d.uploaded).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+    return `
+      <div class="kb-doc-card" onclick="askAboutDoc('${escHtml(d.filename)}')">
+        <button class="kb-doc-card-del" onclick="event.stopPropagation();deleteDocument('${d.doc_id}')" title="Remove">✕</button>
+        <div class="kb-doc-card-icon">${icon}</div>
+        <div class="kb-doc-card-name">${escHtml(d.filename)}</div>
+        <div class="kb-doc-card-meta">${d.chunks} chunks · ${date}</div>
+      </div>`;
+  }).join('');
+}
+
+function askAboutDoc(filename) {
+  document.getElementById('docAskInput').value = `What is this document about? (${filename})`;
+  document.getElementById('docAskInput').focus();
+}
+
+async function doDocAsk() {
+  const input  = document.getElementById('docAskInput');
+  const result = document.getElementById('docAskResult');
+  const query  = input.value.trim();
+  if (!query) return;
+
+  result.textContent = '…';
+  result.classList.add('visible');
+
+  try {
+    const searchRes  = await fetch('/api/documents/search', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, user_id: state.userId }),
+    });
+    const searchData = await searchRes.json();
+    const hits = searchData.results || [];
+
+    if (!hits.length) {
+      result.innerHTML = '<em style="color:var(--text-3)">No relevant content found in your documents.</em>';
+      return;
+    }
+
+    const ctx    = hits.map(h => `[From: ${h.filename}]\n${h.content}`).join('\n\n');
+    const prompt = `Based on the user's uploaded documents, answer: "${query}"\n\nRelevant excerpts:\n${ctx}\n\nAnswer directly and cite the source document.`;
+    const chatRes  = await fetch('/api/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: prompt, session_id: `docs_${state.userId}`, user_id: state.userId }),
+    });
+    const chatData = await chatRes.json();
+    result.innerHTML = formatMessage(chatData.reply || 'No answer.');
+  } catch (e) {
+    result.innerHTML = `<em style="color:var(--red)">Error: ${escHtml(e.message)}</em>`;
+  }
+}
+
+async function deleteDocument(docId) {
+  try {
+    await fetch(`/api/documents/${state.userId}/${docId}`, { method: 'DELETE' });
+    showToast('Document removed', 'teal');
+    await loadDocuments();
+  } catch (e) {
+    showToast('Failed: ' + e.message, 'red');
+  }
+}
