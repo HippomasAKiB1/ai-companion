@@ -8,8 +8,8 @@ if [ -f .env ]; then
   export $(grep -v '^#' .env | xargs)
 fi
 
-if [ -z "$ANTHROPIC_API_KEY" ]; then
-  echo "❌  ANTHROPIC_API_KEY is not set."
+if [ -z "$OPENROUTER_API_KEY" ]; then
+  echo "❌  OPENROUTER_API_KEY is not set."
   echo "    Copy .env.example → .env and add your key."
   exit 1
 fi

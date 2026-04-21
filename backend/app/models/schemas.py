@@ -10,6 +10,7 @@ class ChatResponse(BaseModel):
     reply: str
     session_id: str
     timestamp: str
+    file_url: Optional[str] = None
 
 class ClearRequest(BaseModel):
     session_id: str = "default"

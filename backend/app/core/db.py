@@ -18,6 +18,15 @@ def init_db_schema():
     c.execute("""CREATE TABLE IF NOT EXISTS conversations (
         id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL,
         role TEXT NOT NULL, content TEXT NOT NULL, timestamp TEXT NOT NULL)""")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_conversations_session ON conversations(session_id)")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS chat_sessions (
+        session_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )""")
     c.execute("""CREATE TABLE IF NOT EXISTS user_facts (
         id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT UNIQUE NOT NULL,
         value TEXT NOT NULL, updated TEXT NOT NULL)""")

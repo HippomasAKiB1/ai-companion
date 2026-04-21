@@ -11,7 +11,10 @@ function getOrCreateId(key, prefix) {
 }
 const state = {
   userId:        getOrCreateId('utopia_user_id',    'user_'),
-  sessionId:     getOrCreateId('utopia_session_id', 'session_'),
+  sessionId:     null, // Set dynamically
+  activeSessionId: null,
+  sessions:      [],
+  sidebarVisible: localStorage.getItem('utopia_sidebar_visible') !== 'false',
   isTyping:      false,
   taskFilter:    'all',
   focusActive:   false,
@@ -19,7 +22,32 @@ const state = {
   focusStart:    null,
   focusInterval: null,
   activeReminderId: null,
+  voiceEnabled:    localStorage.getItem('utopia_voice_enabled') === 'true',
+  voiceGender:     localStorage.getItem('utopia_voice_gender') || 'female',
+  isListening:     false,
+  ws:              null,
+  callModeActive:  false,
 };
+
+function initWebSocket() {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsUrl = `${protocol}//${window.location.host}/ws/${state.userId}`;
+  state.ws = new WebSocket(wsUrl);
+  
+  state.ws.onmessage = (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      if (data.type === 'proactive') {
+        showToast(data.content, 'teal');
+        if (state.voiceEnabled) speak(data.content);
+      }
+    } catch {}
+  };
+  
+  state.ws.onclose = () => {
+    setTimeout(initWebSocket, 5000); // Reconnect
+  };
+}
 
 // ── DOM ───────────────────────────────────────────────────────
 const messagesEl  = document.getElementById('messages');
@@ -264,19 +292,126 @@ function initChat() {
     sendBtn.disabled = len===0||state.isTyping;
     autoResize();
   });
-  clearBtn.addEventListener('click', async () => {
-    if (!confirm('Clear this conversation?')) return;
-    await clearConversation();
-    const ns='session_'+Math.random().toString(36).slice(2,11);
-    state.sessionId=ns; localStorage.setItem('utopia_session_id',ns);
-  });
   document.querySelectorAll('.prompt-card').forEach(btn => {
     btn.addEventListener('click', () => {
       inputEl.value=btn.dataset.prompt; inputEl.dispatchEvent(new Event('input')); handleSend();
     });
   });
-  loadHistory();
+  
+  document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar);
+  document.getElementById('newChatBtn').addEventListener('click', createNewSession);
+
+  applySidebarState();
+  loadSessions();
   requestNotificationPermission();
+}
+
+// ── Sidebar & Sessions ──────────────────────────────────────
+function toggleSidebar() {
+  state.sidebarVisible = !state.sidebarVisible;
+  localStorage.setItem('utopia_sidebar_visible', state.sidebarVisible);
+  applySidebarState();
+}
+
+function applySidebarState() {
+  const app = document.getElementById('app');
+  if (state.sidebarVisible) app.classList.remove('sidebar-collapsed');
+  else app.classList.add('sidebar-collapsed');
+}
+
+async function loadSessions() {
+  try {
+    const res = await fetch(`/api/sessions/${state.userId}`);
+    state.sessions = await res.json();
+    
+    if (state.sessions.length === 0) {
+      await createNewSession();
+    } else {
+      const lastSession = state.sessions[0];
+      switchSession(lastSession.session_id);
+    }
+    renderSessions();
+  } catch (e) { console.error('Load sessions fail', e); }
+}
+
+async function createNewSession() {
+  try {
+    const res = await fetch('/api/sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: state.userId })
+    });
+    const newSession = await res.json();
+    state.sessions.unshift(newSession);
+    switchSession(newSession.session_id);
+    renderSessions();
+    if (!state.sidebarVisible && window.innerWidth < 768) toggleSidebar();
+  } catch (e) { console.error('Create session fail', e); }
+}
+
+function switchSession(sessionId) {
+  state.activeSessionId = sessionId;
+  state.sessionId = sessionId;
+  messagesEl.innerHTML = '';
+  splash.classList.remove('hidden');
+  updateHeadline();
+  loadHistory(sessionId);
+  renderSessions();
+}
+
+async function deleteSession(e, sessionId) {
+  e.stopPropagation();
+  if (!confirm('Delete this session?')) return;
+  try {
+    await fetch(`/api/sessions/${sessionId}`, { method: 'DELETE' });
+    state.sessions = state.sessions.filter(s => s.session_id !== sessionId);
+    if (state.activeSessionId === sessionId) {
+      if (state.sessions.length > 0) switchSession(state.sessions[0].session_id);
+      else createNewSession();
+    }
+    renderSessions();
+  } catch (e) { console.error('Delete session fail', e); }
+}
+
+function renderSessions() {
+  const list = document.getElementById('sessionList');
+  list.innerHTML = state.sessions.map(s => `
+    <div class="session-item ${s.session_id === state.activeSessionId ? 'active' : ''}" onclick="switchSession('${s.session_id}')">
+      <span class="session-title">${s.title}</span>
+      <button class="session-delete" onclick="deleteSession(event, '${s.session_id}')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+  `).join('');
+}
+
+// ── Daily Headlines ──────────────────────────────────────────
+const HEADLINES = [
+  "What are we building together today?",
+  "Another day, another idea. Let's go.",
+  "Tell me something only I would understand.",
+  "Your AI companion missed you today.",
+  "Ready when you are.",
+  "The world is quiet. Let's make some noise.",
+  "Structure is the key to freedom. Let's plan.",
+  "What's the one thing that will make today a win?",
+  "A masterpiece is built one brick at a time.",
+  "Your potential is endless. Where do we start?"
+];
+
+function updateHeadline() {
+  const headlineEl = document.querySelector('.splash-title');
+  if (!headlineEl) return;
+  
+  // Hash function for date-based index
+  const dateStr = new Date().toDateString();
+  let hash = 0;
+  for (let i = 0; i < dateStr.length; i++) {
+    hash = ((hash << 5) - hash) + dateStr.charCodeAt(i);
+    hash |= 0;
+  }
+  const index = Math.abs(hash) % HEADLINES.length;
+  headlineEl.innerHTML = `${HEADLINES[index]}<br/><em>for you.</em>`;
 }
 
 function requestNotificationPermission() {
@@ -295,11 +430,16 @@ async function handleSend() {
   inputEl.value=''; inputEl.style.height='auto'; charDisplay.textContent=''; sendBtn.disabled=true;
   const typingEl=appendTyping(); state.isTyping=true;
   try {
-    const reply = await sendMessage(text);
+    const res = await sendMessage(text);
     typingEl.remove();
-    appendMessage('utopia', reply);
+    appendMessage('utopia', res.reply, res.file_url);
+    if (state.voiceEnabled) speak(res.reply);
+    
+    // Refresh sessions to show auto-generated title if needed
+    loadSessions();
+    
     // Parse AI schedule response
-    tryParseSchedule(reply);
+    tryParseSchedule(res.reply);
     // Refresh planner if visible
     if (document.getElementById('view-planner').classList.contains('active')) loadPlanner();
   } catch(err) {
@@ -316,7 +456,158 @@ async function sendMessage(text) {
     body: JSON.stringify({message:text, session_id:state.sessionId, user_id:state.userId}),
   });
   if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.detail||`HTTP ${res.status}`);}
-  return (await res.json()).reply;
+  return await res.json();
+}
+
+// ── Voice Implementation ──────────────────────────────────────
+let recognition = null;
+if ('webkitSpeechRecognition' in window) {
+  recognition = new webkitSpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.onresult = (e) => {
+    const t = e.results[0][0].transcript;
+    inputEl.value = t;
+    if (state.callModeActive) {
+      updateCallStatus('Processing...');
+    } else {
+      inputEl.dispatchEvent(new Event('input'));
+    }
+    handleSend();
+  };
+  recognition.onend = () => { 
+    state.isListening = false; 
+    updateVoiceUI(); 
+  };
+  recognition.onerror = (err) => {
+    console.error('[SpeechRecognition Error]', err);
+    state.isListening = false;
+    updateVoiceUI();
+    if (state.callModeActive && err.error !== 'no-speech') {
+      showToast('Microphone error: ' + err.error, 'red');
+      endVoiceCall();
+    }
+  };
+}
+
+function toggleListen() {
+  if (!recognition) { showToast('Speech recognition not supported', 'red'); return; }
+  if (state.isListening) { recognition.stop(); }
+  else { recognition.start(); state.isListening = true; }
+  updateVoiceUI();
+}
+
+function speak(text, callback = null) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  
+  // Strip emojis and non-speech symbols
+  const cleanText = text.replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F000}-\u{1F02F}\u{1F0A0}-\u{1F0FF}\u{1F100}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F910}-\u{1F96B}\u{1F980}-\u{1F9E0}]/gu, '')
+                        .replace(/\{.*?\}/g, '')
+                        .trim();
+  
+  if (!cleanText) { if(callback) callback(); return; }
+
+  const utter = new SpeechSynthesisUtterance(cleanText);
+  const voices = window.speechSynthesis.getVoices();
+  const target = voices.find(v => 
+    state.voiceGender === 'female' ? v.name.includes('Female') || v.name.includes('Zira') || v.name.includes('Google UK English Female')
+    : v.name.includes('Male') || v.name.includes('David') || v.name.includes('Google UK English Male')
+  ) || voices[0];
+  if (target) utter.voice = target;
+  utter.pitch = 1.1; utter.rate = 1.0;
+
+  if (state.callModeActive) {
+    updateCallStatus('Speaking...');
+    document.getElementById('callAura').className = 'call-aura speaking';
+  }
+
+  utter.onend = () => {
+    if (state.callModeActive) {
+      document.getElementById('callAura').className = 'call-aura';
+      if (callback) callback();
+      else if (state.callModeActive) {
+        // Auto restart listening for call mode after AI finishes speaking
+        setTimeout(toggleListen, 600); 
+      }
+    }
+    if (!state.callModeActive) updateVoiceUI();
+  };
+  window.speechSynthesis.speak(utter);
+}
+
+function updateVoiceUI() {
+  const btn = document.getElementById('voiceToggleBtn');
+  if (btn) btn.classList.toggle('listening', state.isListening);
+  
+  if (state.callModeActive) {
+    const aura = document.getElementById('callAura');
+    if (aura) aura.className = `call-aura ${state.isListening ? 'listening' : ''}`;
+    
+    let statusText = 'Connected';
+    if (state.isListening) statusText = 'Listening to you...';
+    else if (state.isTyping) statusText = 'Utopia is getting you...';
+    else if (window.speechSynthesis.speaking) statusText = 'Utopia is speaking...';
+    
+    updateCallStatus(statusText);
+  }
+}
+
+function updateCallStatus(text) {
+  const el = document.getElementById('callStatus');
+  if (el) el.textContent = text;
+}
+
+function playRingSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const playTone = (freq, start, vol=0.05) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.1);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + 1.2);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + start);
+      osc.stop(ctx.currentTime + start + 1.5);
+    };
+    playTone(440, 0);
+    playTone(554.37, 0.1);
+  } catch(e) { console.error('Audio fail', e); }
+}
+
+// ── Call Mode Handlers ─────────────────────────────────────
+function startVoiceCall() {
+  inputEl.value = ''; 
+  state.callModeActive = true;
+  state.voiceEnabled = true;
+
+  if (state.isListening && recognition) {
+    recognition.stop();
+    state.isListening = false;
+  }
+
+  document.getElementById('callOverlay').classList.remove('hidden');
+  updateCallStatus('Connecting...');
+  
+  playRingSound();
+
+  setTimeout(() => {
+    if (state.callModeActive && !state.isListening) {
+      toggleListen();
+    }
+  }, 1200);
+}
+
+function endVoiceCall() {
+  state.callModeActive = false;
+  document.getElementById('callOverlay').classList.add('hidden');
+  if (recognition) recognition.stop();
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  showToast('Call ended', 'amber');
 }
 
 // Parse AI-generated schedule from chat response
@@ -348,13 +639,29 @@ async function tryParseSchedule(text) {
   }
 }
 
-function appendMessage(role, content) {
+function appendMessage(role, content, fileUrl = null) {
   const wrap=document.createElement('div'); wrap.className=`message ${role}`;
   const avatar=document.createElement('div'); avatar.className='msg-avatar';
   avatar.innerHTML=role==='user'
     ?`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`:'U';
   const body=document.createElement('div'); body.className='msg-body';
-  const bubble=document.createElement('div'); bubble.className='msg-bubble'; bubble.innerHTML=formatMessage(content);
+  const bubble=document.createElement('div'); bubble.className='msg-bubble'; 
+  bubble.innerHTML=formatMessage(content);
+  
+  if (fileUrl) {
+    const card = document.createElement('div');
+    card.className = 'download-card';
+    const ext = fileUrl.split('.').pop();
+    card.innerHTML = `
+      <div class="dl-icon">${ext.toUpperCase()}</div>
+      <div class="dl-info">
+        <div class="dl-name">${fileUrl.split('/').pop()}</div>
+        <a href="${fileUrl}" download class="dl-link">Download File</a>
+      </div>
+    `;
+    bubble.appendChild(card);
+  }
+
   const meta=document.createElement('div'); meta.className='msg-meta'; meta.textContent=formatTime(new Date());
   body.appendChild(bubble); body.appendChild(meta); wrap.appendChild(avatar); wrap.appendChild(body);
   messagesEl.appendChild(wrap); scrollToBottom(); return wrap;
@@ -383,9 +690,11 @@ function formatTime(d){return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-
 function scrollToBottom(){messagesEl.scrollTop=messagesEl.scrollHeight;}
 function hideSplash(){splash.classList.add('hidden');}
 
-async function loadHistory() {
+async function loadHistory(sessionId) {
+  const sid = sessionId || state.sessionId;
+  if (!sid) return;
   try {
-    const res=await fetch(`/api/history/${state.sessionId}`); if(!res.ok) return;
+    const res=await fetch(`/api/history/${sid}`); if(!res.ok) return;
     const data=await res.json();
     if(data.messages?.length>0){hideSplash();data.messages.forEach(m=>appendMessage(m.role==='assistant'?'utopia':m.role,m.content));}
   } catch {}
@@ -633,12 +942,39 @@ function init() {
   initViews();
   initChat();
   initPlanner();
+  initCompanionUI();
+  initWebSocket();
   startReminderPolling();
 }
 
-init();
+function initCompanionUI() {
+  const vToggle = document.getElementById('voiceToggleBtn');
+  if (vToggle) vToggle.addEventListener('click', toggleListen);
 
+  const gSelect = document.getElementById('voiceGenderSelect');
+  if (gSelect) {
+    gSelect.value = state.voiceGender;
+    gSelect.addEventListener('change', (e) => {
+      state.voiceGender = e.target.value;
+      localStorage.setItem('utopia_voice_gender', state.voiceGender);
+      showToast(`Voice set to ${state.voiceGender} mode`, 'teal');
+    });
+  }
 
+  // Voice toggle double click for persistent mode
+  vToggle?.addEventListener('dblclick', () => {
+    state.voiceEnabled = !state.voiceEnabled;
+    localStorage.setItem('utopia_voice_enabled', state.voiceEnabled);
+    showToast(`Voice feedback ${state.voiceEnabled ? 'ON' : 'OFF'}`, 'amber');
+  });
+
+  initWebSocket();
+  initViews();
+  initPlanner();
+  initChat();
+  startReminderPolling();
+  updateHeadline();
+});
 
 // ══════════════════════════════════════════════════════════════
 //  STAGE 4 — INTELLIGENCE HUB
@@ -987,3 +1323,16 @@ async function deleteDocument(docId) {
     showToast('Failed: ' + e.message, 'red');
   }
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+  initWebSocket();
+  initViews();
+  initPlanner();
+  initChat();
+  startReminderPolling();
+  updateHeadline();
+  
+  // Call Mode Buttons
+  document.getElementById('startCallBtn')?.addEventListener('click', startVoiceCall);
+  document.getElementById('endCallBtn')?.addEventListener('click', endVoiceCall);
+});

@@ -1,338 +1,433 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Utopia — Your Personal Intelligence</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Syne:wght@300;400;500;700&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="/static/css/style.css"/>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Utopia — Your Personal Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Syne:wght@300;400;500;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
 </head>
+
 <body>
 
-<canvas id="bgCanvas"></canvas>
-<div class="noise"></div>
+  <canvas id="bgCanvas"></canvas>
+  <div class="noise"></div>
 
-<!-- ══ REMINDER ALERT POPUP ══ -->
-<div class="reminder-alert hidden" id="reminderAlert">
-  <div class="reminder-alert-inner">
-    <div class="alert-icon" id="alertIcon">🔔</div>
-    <div class="alert-body">
-      <div class="alert-label" id="alertLabel">Reminder</div>
-      <div class="alert-title" id="alertTitle">Time to act</div>
-    </div>
-    <div class="alert-actions">
-      <button class="alert-snooze" id="alertSnooze">Snooze 5m</button>
-      <button class="alert-dismiss" id="alertDismiss">Dismiss</button>
-    </div>
-  </div>
-</div>
-
-<!-- ══ FOCUS MODE OVERLAY ══ -->
-<div class="focus-overlay hidden" id="focusOverlay">
-  <div class="focus-inner">
-    <div class="focus-task" id="focusTask">Deep Work</div>
-    <div class="focus-timer" id="focusTimer">00:00</div>
-    <div class="focus-ring">
-      <svg width="200" height="200" viewBox="0 0 200 200">
-        <circle cx="100" cy="100" r="90" fill="none" stroke="rgba(45,212,191,0.1)" stroke-width="4"/>
-        <circle cx="100" cy="100" r="90" fill="none" stroke="#2dd4bf" stroke-width="4"
-          stroke-dasharray="565" stroke-dashoffset="565" stroke-linecap="round"
-          id="focusRingCircle" transform="rotate(-90 100 100)"/>
-      </svg>
-    </div>
-    <p class="focus-sub" id="focusSub">Stay locked in. You've got this.</p>
-    <div class="focus-btns">
-      <button class="focus-end-btn" id="focusEndBtn">End Session</button>
+  <!-- ══ REMINDER ALERT POPUP ══ -->
+  <div class="reminder-alert hidden" id="reminderAlert">
+    <div class="reminder-alert-inner">
+      <div class="alert-icon" id="alertIcon">🔔</div>
+      <div class="alert-body">
+        <div class="alert-label" id="alertLabel">Reminder</div>
+        <div class="alert-title" id="alertTitle">Time to act</div>
+      </div>
+      <div class="alert-actions">
+        <button class="alert-snooze" id="alertSnooze">Snooze 5m</button>
+        <button class="alert-dismiss" id="alertDismiss">Dismiss</button>
+      </div>
     </div>
   </div>
-</div>
 
-<div class="app" id="app">
-
-  <!-- ── Header ── -->
-  <header class="header">
-    <div class="logo">
-      <div class="logo-mark">
-        <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
-          <circle cx="20" cy="20" r="2.5" fill="currentColor" opacity="0.9"/>
-          <circle cx="20" cy="20" r="7" stroke="currentColor" stroke-width="0.8" opacity="0.6"/>
-          <circle cx="20" cy="20" r="13" stroke="currentColor" stroke-width="0.5" opacity="0.3"/>
-          <path d="M20 7L20 2M20 33L20 38M7 20L2 20M33 20L38 20" stroke="currentColor" stroke-width="1" opacity="0.7"/>
-          <path d="M9.4 9.4L5.9 5.9M30.6 30.6L34.1 34.1M30.6 9.4L34.1 5.9M9.4 30.6L5.9 34.1" stroke="currentColor" stroke-width="1" opacity="0.5"/>
+  <!-- ══ FOCUS MODE OVERLAY ══ -->
+  <div class="focus-overlay hidden" id="focusOverlay">
+    <div class="focus-inner">
+      <div class="focus-task" id="focusTask">Deep Work</div>
+      <div class="focus-timer" id="focusTimer">00:00</div>
+      <div class="focus-ring">
+        <svg width="200" height="200" viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="90" fill="none" stroke="rgba(45,212,191,0.1)" stroke-width="4" />
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#2dd4bf" stroke-width="4" stroke-dasharray="565"
+            stroke-dashoffset="565" stroke-linecap="round" id="focusRingCircle" transform="rotate(-90 100 100)" />
         </svg>
       </div>
-      <span class="logo-text">Utopia</span>
-    </div>
-    <nav class="header-nav">
-      <button class="nav-pill active" data-view="chat">Companion</button>
-      <button class="nav-pill" data-view="planner">Planner</button>
-      <button class="nav-pill" data-view="learn">Learning</button>
-    </nav>
-    <div class="header-right">
-      <div class="pulse-indicator"><span class="pulse-dot"></span><span class="pulse-label">Active</span></div>
-      <button class="ghost-btn" id="clearBtn" title="Clear chat">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6M10 11v6M14 11v6M9 6V4h6v2"/></svg>
-      </button>
-    </div>
-  </header>
-
-  <!-- ══ CHAT VIEW ══ -->
-  <div class="view active" id="view-chat">
-    <div class="splash" id="splash">
-      <div class="splash-orb"></div>
-      <div class="splash-content">
-        <p class="splash-eyebrow">Welcome back</p>
-        <h1 class="splash-title">What shall we<br/><em>explore today?</em></h1>
-        <div class="splash-prompts">
-          <button class="prompt-card" data-prompt="Plan my day — I need a full schedule">
-            <span class="prompt-icon">◎</span><span>Build my day schedule</span>
-          </button>
-          <button class="prompt-card" data-prompt="What tasks should I focus on right now?">
-            <span class="prompt-icon">◈</span><span>What to focus on now</span>
-          </button>
-          <button class="prompt-card" data-prompt="I'm feeling overwhelmed, help me prioritize">
-            <span class="prompt-icon">◇</span><span>Help me prioritize</span>
-          </button>
-          <button class="prompt-card" data-prompt="Teach me something fascinating">
-            <span class="prompt-icon">◉</span><span>Teach me something</span>
-          </button>
-        </div>
-      </div>
-    </div>
-    <div class="messages" id="messages"></div>
-    <div class="input-zone">
-      <div class="input-container">
-        <div class="input-glow"></div>
-        <textarea id="messageInput" class="message-input" placeholder="Ask Utopia anything…" rows="1" maxlength="4000"></textarea>
-        <div class="input-actions">
-          <span class="char-display" id="charDisplay"></span>
-          <button class="send-btn" id="sendBtn" disabled>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </button>
-        </div>
-      </div>
-      <p class="input-footer">Utopia · Personal Intelligence</p>
-    </div>
-  </div>
-
-  <!-- ══ PLANNER VIEW ══ -->
-  <div class="view" id="view-planner">
-    <div class="planner-layout">
-
-      <!-- Left: Task list -->
-      <div class="planner-left">
-
-        <div class="planner-section-header">
-          <div>
-            <h2 class="planner-title">Tasks</h2>
-            <p class="planner-sub" id="plannerDate"></p>
-          </div>
-          <div style="display:flex;gap:0.4rem">
-            <button class="teal-btn small" id="addTaskBtn">+ Task</button>
-            <button class="ghost-btn small" id="buildDayBtn" title="Ask AI to build your day">✦ Build Day</button>
-          </div>
-        </div>
-
-        <!-- Add task form -->
-        <div class="task-form hidden" id="taskForm">
-          <input type="text" id="taskTitle" class="task-input" placeholder="What needs to be done?"/>
-          <div class="task-form-row">
-            <select id="taskPriority" class="task-select">
-              <option value="low">Low</option>
-              <option value="medium" selected>Medium</option>
-              <option value="high">High</option>
-            </select>
-            <select id="taskEnergy" class="task-select">
-              <option value="any">Any time</option>
-              <option value="morning">Morning (high focus)</option>
-              <option value="afternoon">Afternoon</option>
-              <option value="evening">Evening (light)</option>
-            </select>
-          </div>
-          <div class="task-form-row">
-            <input type="date" id="taskDue" class="task-input"/>
-            <input type="number" id="taskMins" class="task-input" placeholder="Est. mins" min="5" max="480" value="30" style="max-width:110px"/>
-            <button class="teal-btn" id="saveTaskBtn">Save</button>
-            <button class="ghost-btn" id="cancelTaskBtn">✕</button>
-          </div>
-        </div>
-
-        <!-- Stats -->
-        <div class="task-stats">
-          <div class="stat-card"><div class="stat-num" id="statPending">0</div><div class="stat-label">Pending</div></div>
-          <div class="stat-card"><div class="stat-num" id="statHigh">0</div><div class="stat-label">High Priority</div></div>
-          <div class="stat-card stat-card-done"><div class="stat-num" id="statDone">0</div><div class="stat-label">Done Today</div></div>
-        </div>
-
-        <!-- Filter tabs -->
-        <div class="filter-tabs">
-          <button class="filter-tab active" data-filter="all">All</button>
-          <button class="filter-tab" data-filter="pending">Pending</button>
-          <button class="filter-tab" data-filter="high">Urgent</button>
-          <button class="filter-tab" data-filter="completed">Done</button>
-        </div>
-
-        <div class="task-list" id="taskList"></div>
-      </div>
-
-      <!-- Right: Schedule + Reminders -->
-      <div class="planner-right">
-
-        <!-- Timeline -->
-        <div class="timeline-section">
-          <div class="timeline-header">
-            <h3 class="section-title">Today's Schedule</h3>
-            <button class="ghost-btn small" id="clearScheduleBtn">Clear</button>
-          </div>
-          <div class="timeline" id="timeline">
-            <div class="timeline-empty">
-              <p>No schedule yet.</p>
-              <p style="font-size:0.75rem;margin-top:0.3rem;color:var(--text-3)">Click "✦ Build Day" or ask Utopia to plan your day.</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Reminders -->
-        <div class="reminders-section">
-          <div class="reminders-header">
-            <h3 class="section-title">Reminders</h3>
-            <button class="ghost-btn small" id="addReminderBtn">+ Add</button>
-          </div>
-          <div class="reminder-form hidden" id="reminderForm">
-            <input type="text" id="reminderTitle" class="task-input" placeholder="What to remind you about?"/>
-            <div class="task-form-row">
-              <select id="reminderType" class="task-select">
-                <option value="soft">🔔 Soft (habit/wellness)</option>
-                <option value="hard">🚨 Hard (urgent/critical)</option>
-              </select>
-              <input type="datetime-local" id="reminderTime" class="task-input"/>
-              <button class="teal-btn" id="saveReminderBtn">Save</button>
-              <button class="ghost-btn" id="cancelReminderBtn">✕</button>
-            </div>
-          </div>
-          <div class="reminder-list" id="reminderList"></div>
-        </div>
-
+      <p class="focus-sub" id="focusSub">Stay locked in. You've got this.</p>
+      <div class="focus-btns">
+        <button class="focus-end-btn" id="focusEndBtn">End Session</button>
       </div>
     </div>
   </div>
 
-  <!-- ══ KNOWLEDGE / INTELLIGENCE HUB ══ -->
-  <div class="view" id="view-learn">
-    <input type="file" id="fileInput" accept=".pdf,.txt,.md,.docx" style="display:none"/>
-
-    <!-- Top command bar -->
-    <div class="kb-topbar">
-      <div class="kb-modes">
-        <button class="kb-mode-btn active" id="modeChat" data-mode="chat">
-          <span class="kb-mode-icon">◎</span><span>Chat</span>
+  <!-- ══ CALL MODE OVERLAY ══ -->
+  <div class="call-overlay hidden" id="callOverlay">
+    <div class="call-inner">
+      <div class="call-aura" id="callAura"></div>
+      <div class="call-identity">
+        <div class="call-avatar">
+          <img src="/static/img/nobara_avatar.png" alt="Utopia">
+        </div>
+        <h2 class="call-name">Utopia</h2>
+        <p class="call-status" id="callStatus">Connecting...</p>
+      </div>
+      <div class="call-actions">
+        <button class="end-call-btn" id="endCallBtn">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path
+              d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-18.63-18.62 2 2 0 0 1 2-2.19h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 1 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 2.59 3.4z" />
+          </svg>
+          Hang Up
         </button>
-        <button class="kb-mode-btn" id="modeSearch" data-mode="search">
-          <span class="kb-mode-icon">⊕</span><span>Web Search</span>
-        </button>
-        <button class="kb-mode-btn" id="modeDocs" data-mode="docs">
-          <span class="kb-mode-icon">◈</span><span>My Docs</span>
-          <span class="kb-doc-count hidden" id="kbDocCount">0</span>
-        </button>
-      </div>
-      <div class="kb-upload-btn" id="kbUploadBtn">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        Upload
-      </div>
-    </div>
-
-    <!-- Upload progress bar (full width, below topbar) -->
-    <div class="kb-upload-progress hidden" id="uploadProgress">
-      <div class="kb-upload-bar-fill" id="uploadBarFill"></div>
-      <span id="uploadStatus">Processing…</span>
-    </div>
-
-    <!-- ── CHAT MODE ── -->
-    <div class="kb-panel active" id="panel-chat">
-      <div class="kb-chat-messages" id="kbMessages">
-        <div class="kb-welcome">
-          <div class="kb-welcome-orb"></div>
-          <h2 class="kb-welcome-title">Intelligence Hub</h2>
-          <p class="kb-welcome-sub">Ask anything. I can reason over your documents and search the web in real time.</p>
-          <div class="kb-suggestions">
-            <button class="kb-suggestion" data-q="What are the key points in my uploaded documents?">◈ Summarize my docs</button>
-            <button class="kb-suggestion" data-q="Search: what are the biggest tech trends in 2026?">⊕ Tech trends 2026</button>
-            <button class="kb-suggestion" data-q="Search: what is happening in AI this week?">⊕ AI news this week</button>
-            <button class="kb-suggestion" data-q="Search: best productivity methods for deep work">◎ Deep work methods</button>
-          </div>
-        </div>
-      </div>
-      <div class="kb-input-wrap">
-        <div class="kb-input-row">
-          <div class="kb-input-box">
-            <textarea id="kbInput" placeholder="Ask anything — docs, web, ideas…" rows="1"></textarea>
-            <div class="kb-input-tags">
-              <span class="kb-tag" id="kbTagDocs" title="Includes your docs">◈ Docs</span>
-              <span class="kb-tag active" id="kbTagWeb" title="Web search active">⊕ Web</span>
-            </div>
-          </div>
-          <button class="kb-send-btn" id="kbSendBtn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </button>
-        </div>
-        <div class="kb-input-hint">Press Enter to send · Shift+Enter for new line</div>
-      </div>
-    </div>
-
-    <!-- ── WEB SEARCH MODE ── -->
-    <div class="kb-panel" id="panel-search">
-      <div class="kb-search-hero">
-        <div class="kb-search-globe">⊕</div>
-        <h3>Real-Time Web Search</h3>
-        <p>Utopia searches the web and synthesizes answers for you</p>
-        <div class="kb-search-bar">
-          <input type="text" id="webSearchInput" placeholder="Search anything in the world…"/>
-          <button class="teal-btn" id="webSearchBtn">Search</button>
-        </div>
-      </div>
-      <div class="kb-search-results" id="webSearchResults"></div>
-    </div>
-
-    <!-- ── DOCS MODE ── -->
-    <div class="kb-panel" id="panel-docs">
-      <div class="kb-docs-header">
-        <div>
-          <h3 class="kb-docs-title">Your Knowledge Base</h3>
-          <p class="kb-docs-sub" id="kbDocsSubtitle">Upload documents, Utopia reads and remembers them</p>
-        </div>
-        <button class="teal-btn" id="kbUploadBtn2">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          Add Document
-        </button>
-      </div>
-
-      <!-- Drop zone -->
-      <div class="kb-dropzone" id="uploadZone">
-        <div class="kb-dropzone-icon">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        </div>
-        <p class="kb-dropzone-text">Drag files here or click to browse</p>
-        <p class="kb-dropzone-types">PDF · TXT · Markdown · DOCX · up to 20MB</p>
-      </div>
-
-      <!-- Doc grid -->
-      <div class="kb-doc-grid" id="docList"></div>
-
-      <!-- Doc ask -->
-      <div class="kb-doc-ask hidden" id="kbDocAsk">
-        <div class="kb-doc-ask-label">Ask about your documents</div>
-        <div class="kb-search-bar" style="margin-top:0.5rem">
-          <input type="text" id="docAskInput" placeholder="What does it say about…?"/>
-          <button class="teal-btn" id="docAskBtn">Ask</button>
-        </div>
-        <div class="kb-doc-ask-result" id="docAskResult"></div>
       </div>
     </div>
   </div>
 
-</div>
+  <div class="app" id="app">
 
-<script src="/static/js/app.js"></script>
+    <!-- ══ SIDEBAR ══ -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <button class="new-chat-btn" id="newChatBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>New Chat</span>
+        </button>
+      </div>
+      <div class="sidebar-list" id="sessionList">
+        <!-- Session items injected here -->
+      </div>
+      <div class="sidebar-footer">
+        <div class="user-id-badge" id="userIdBadge">Guest</div>
+      </div>
+    </aside>
+
+    <!-- ── Main Content ── -->
+    <div class="main-content" id="mainContent">
+      <!-- ── Header ── -->
+      <header class="header">
+        <div class="header-left">
+          <button class="sidebar-toggle" id="sidebarToggle" title="Toggle Sidebar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="logo">
+            <span class="logo-icon">✧</span>
+            <span class="logo-text">Utopia</span>
+          </div>
+          <nav class="nav">
+            <button class="nav-pill active" data-view="chat">Companion</button>
+            <button class="nav-pill" data-view="planner">Planner</button>
+            <button class="nav-pill" data-view="learn">Learning</button>
+          </nav>
+        </div>
+        <div class="header-right">
+          <div class="pulse-indicator"><span class="pulse-dot"></span><span class="pulse-label">Active</span></div>
+          <button class="ghost-btn" id="clearBtn" title="Clear current session">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6l-1 14H6L5 6M10 11v6M14 11v6M9 6V4h6v2" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- ══ CHAT VIEW ══ -->
+      <div class="view active" id="view-chat">
+        <div class="splash" id="splash">
+          <div class="splash-orb"></div>
+          <div class="splash-content">
+            <p class="splash-eyebrow">Welcome back</p>
+            <h1 class="splash-title">Utopia is waiting<br /><em>for you.</em></h1>
+            <div class="splash-prompts">
+              <button class="prompt-card" data-prompt="Plan my day — I need a full schedule">
+                <span class="prompt-icon">◎</span><span>Build my day schedule</span>
+              </button>
+              <button class="prompt-card" data-prompt="Teach me something fascinating">
+                <span class="prompt-icon">◉</span><span>Teach me something</span>
+              </button>
+            </div>
+
+            <div class="splash-main-action">
+              <button class="start-call-btn" id="startCallBtn">
+                <div class="btn-glow"></div>
+                <span class="btn-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" y1="19" x2="12" y2="23" />
+                    <line x1="8" y1="23" x2="16" y2="23" />
+                  </svg>
+                </span>
+                <span class="btn-text">Call Utopia</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="messages" id="messages"></div>
+        <div class="input-zone">
+          <div class="input-container">
+            <div class="input-glow"></div>
+            <textarea id="messageInput" class="message-input" placeholder="Ask Utopia anything…" rows="1"
+              maxlength="4000"></textarea>
+            <div class="input-actions">
+              <span class="char-display" id="charDisplay"></span>
+              <button class="send-btn" id="sendBtn" disabled>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M5 12h14M12 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <p class="input-footer">Utopia · Personal Intelligence</p>
+        </div>
+      </div>
+
+      <!-- ══ PLANNER VIEW ══ -->
+      <div class="view" id="view-planner">
+        <div class="planner-layout">
+
+          <!-- Left: Task list -->
+          <div class="planner-left">
+
+            <div class="planner-section-header">
+              <div>
+                <h2 class="planner-title">Tasks</h2>
+                <p class="planner-sub" id="plannerDate"></p>
+              </div>
+              <div style="display:flex;gap:0.4rem">
+                <button class="teal-btn small" id="addTaskBtn">+ Task</button>
+                <button class="ghost-btn small" id="buildDayBtn" title="Ask AI to build your day">✦ Build Day</button>
+              </div>
+            </div>
+
+            <!-- Add task form -->
+            <div class="task-form hidden" id="taskForm">
+              <input type="text" id="taskTitle" class="task-input" placeholder="What needs to be done?" />
+              <div class="task-form-row">
+                <select id="taskPriority" class="task-select">
+                  <option value="low">Low</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="high">High</option>
+                </select>
+                <select id="taskEnergy" class="task-select">
+                  <option value="any">Any time</option>
+                  <option value="morning">Morning (high focus)</option>
+                  <option value="afternoon">Afternoon</option>
+                  <option value="evening">Evening (light)</option>
+                </select>
+              </div>
+              <div class="task-form-row">
+                <input type="date" id="taskDue" class="task-input" />
+                <input type="number" id="taskMins" class="task-input" placeholder="Est. mins" min="5" max="480"
+                  value="30" style="max-width:110px" />
+                <button class="teal-btn" id="saveTaskBtn">Save</button>
+                <button class="ghost-btn" id="cancelTaskBtn">✕</button>
+              </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="task-stats">
+              <div class="stat-card">
+                <div class="stat-num" id="statPending">0</div>
+                <div class="stat-label">Pending</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-num" id="statHigh">0</div>
+                <div class="stat-label">High Priority</div>
+              </div>
+              <div class="stat-card stat-card-done">
+                <div class="stat-num" id="statDone">0</div>
+                <div class="stat-label">Done Today</div>
+              </div>
+            </div>
+
+            <!-- Filter tabs -->
+            <div class="filter-tabs">
+              <button class="filter-tab active" data-filter="all">All</button>
+              <button class="filter-tab" data-filter="pending">Pending</button>
+              <button class="filter-tab" data-filter="high">Urgent</button>
+              <button class="filter-tab" data-filter="completed">Done</button>
+            </div>
+
+            <div class="task-list" id="taskList"></div>
+          </div>
+
+          <!-- Right: Schedule + Reminders -->
+          <div class="planner-right">
+
+            <!-- Timeline -->
+            <div class="timeline-section">
+              <div class="timeline-header">
+                <h3 class="section-title">Today's Schedule</h3>
+                <button class="ghost-btn small" id="clearScheduleBtn">Clear</button>
+              </div>
+              <div class="timeline" id="timeline">
+                <div class="timeline-empty">
+                  <p>No schedule yet.</p>
+                  <p style="font-size:0.75rem;margin-top:0.3rem;color:var(--text-3)">Click "✦ Build Day" or ask Utopia
+                    to plan your day.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Reminders -->
+            <div class="reminders-section">
+              <div class="reminders-header">
+                <h3 class="section-title">Reminders</h3>
+                <button class="ghost-btn small" id="addReminderBtn">+ Add</button>
+              </div>
+              <div class="reminder-form hidden" id="reminderForm">
+                <input type="text" id="reminderTitle" class="task-input" placeholder="What to remind you about?" />
+                <div class="task-form-row">
+                  <select id="reminderType" class="task-select">
+                    <option value="soft">🔔 Soft (habit/wellness)</option>
+                    <option value="hard">🚨 Hard (urgent/critical)</option>
+                  </select>
+                  <input type="datetime-local" id="reminderTime" class="task-input" />
+                  <button class="teal-btn" id="saveReminderBtn">Save</button>
+                  <button class="ghost-btn" id="cancelReminderBtn">✕</button>
+                </div>
+              </div>
+              <div class="reminder-list" id="reminderList"></div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ KNOWLEDGE / INTELLIGENCE HUB ══ -->
+      <div class="view" id="view-learn">
+        <input type="file" id="fileInput" accept=".pdf,.txt,.md,.docx" style="display:none" />
+
+        <!-- Top command bar -->
+        <div class="kb-topbar">
+          <div class="kb-modes">
+            <button class="kb-mode-btn active" id="modeChat" data-mode="chat">
+              <span class="kb-mode-icon">◎</span><span>Chat</span>
+            </button>
+            <button class="kb-mode-btn" id="modeSearch" data-mode="search">
+              <span class="kb-mode-icon">⊕</span><span>Web Search</span>
+            </button>
+            <button class="kb-mode-btn" id="modeDocs" data-mode="docs">
+              <span class="kb-mode-icon">◈</span><span>My Docs</span>
+              <span class="kb-doc-count hidden" id="kbDocCount">0</span>
+            </button>
+          </div>
+          <div class="kb-upload-btn" id="kbUploadBtn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            Upload
+          </div>
+        </div>
+
+        <!-- Upload progress bar (full width, below topbar) -->
+        <div class="kb-upload-progress hidden" id="uploadProgress">
+          <div class="kb-upload-bar-fill" id="uploadBarFill"></div>
+          <span id="uploadStatus">Processing…</span>
+        </div>
+
+        <!-- ── CHAT MODE ── -->
+        <div class="kb-panel active" id="panel-chat">
+          <div class="kb-chat-messages" id="kbMessages">
+            <div class="kb-welcome">
+              <div class="kb-welcome-orb"></div>
+              <h2 class="kb-welcome-title">Intelligence Hub</h2>
+              <p class="kb-welcome-sub">Ask anything. I can reason over your documents and search the web in real time.
+              </p>
+              <div class="kb-suggestions">
+                <button class="kb-suggestion" data-q="What are the key points in my uploaded documents?">◈ Summarize my
+                  docs</button>
+                <button class="kb-suggestion" data-q="Search: what are the biggest tech trends in 2026?">⊕ Tech trends
+                  2026</button>
+                <button class="kb-suggestion" data-q="Search: what is happening in AI this week?">⊕ AI news this
+                  week</button>
+                <button class="kb-suggestion" data-q="Search: best productivity methods for deep work">◎ Deep work
+                  methods</button>
+              </div>
+            </div>
+          </div>
+          <div class="kb-input-wrap">
+            <div class="kb-input-row">
+              <div class="kb-input-box">
+                <textarea id="kbInput" placeholder="Ask anything — docs, web, ideas…" rows="1"></textarea>
+                <div class="kb-input-tags">
+                  <span class="kb-tag" id="kbTagDocs" title="Includes your docs">◈ Docs</span>
+                  <span class="kb-tag active" id="kbTagWeb" title="Web search active">⊕ Web</span>
+                </div>
+              </div>
+              <button class="kb-send-btn" id="kbSendBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M5 12h14M12 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+            <div class="kb-input-hint">Press Enter to send · Shift+Enter for new line</div>
+          </div>
+        </div>
+
+        <!-- ── WEB SEARCH MODE ── -->
+        <div class="kb-panel" id="panel-search">
+          <div class="kb-search-hero">
+            <div class="kb-search-globe">⊕</div>
+            <h3>Real-Time Web Search</h3>
+            <p>Utopia searches the web and synthesizes answers for you</p>
+            <div class="kb-search-bar">
+              <input type="text" id="webSearchInput" placeholder="Search anything in the world…" />
+              <button class="teal-btn" id="webSearchBtn">Search</button>
+            </div>
+          </div>
+          <div class="kb-search-results" id="webSearchResults"></div>
+        </div>
+
+        <!-- ── DOCS MODE ── -->
+        <div class="kb-panel" id="panel-docs">
+          <div class="kb-docs-header">
+            <div>
+              <h3 class="kb-docs-title">Your Knowledge Base</h3>
+              <p class="kb-docs-sub" id="kbDocsSubtitle">Upload documents, Utopia reads and remembers them</p>
+            </div>
+            <button class="teal-btn" id="kbUploadBtn2">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              Add Document
+            </button>
+          </div>
+
+          <!-- Drop zone -->
+          <div class="kb-dropzone" id="uploadZone">
+            <div class="kb-dropzone-icon">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"
+                opacity="0.5">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <p class="kb-dropzone-text">Drag files here or click to browse</p>
+            <p class="kb-dropzone-types">PDF · TXT · Markdown · DOCX · up to 20MB</p>
+          </div>
+
+          <!-- Doc grid -->
+          <div class="kb-doc-grid" id="docList"></div>
+
+          <!-- Doc ask -->
+          <div class="kb-doc-ask hidden" id="kbDocAsk">
+            <div class="kb-doc-ask-label">Ask about your documents</div>
+            <div class="kb-search-bar" style="margin-top:0.5rem">
+              <input type="text" id="docAskInput" placeholder="What does it say about…?" />
+              <button class="teal-btn" id="docAskBtn">Ask</button>
+            </div>
+            <div class="kb-doc-ask-result" id="docAskResult"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <script src="/static/js/app.js"></script>
 </body>
+
 </html>
