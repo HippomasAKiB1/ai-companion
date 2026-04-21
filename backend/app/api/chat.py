@@ -1,7 +1,8 @@
 from fastapi import APIRouter, HTTPException
 from datetime import datetime
 from app.models.schemas import ChatRequest, ChatResponse, ClearRequest
-from app.core.db import get_db_connection, execute_db_write, fetch_db_query
+from app.core.db import get_db_connection, execute_db_write, fetch_db_query, fetch_db_query_one
+from app.core.logger import logger
 from app.services.memory import build_memory_context, extract_and_store_facts, store_conversation_turn
 from app.services.task_db import get_task_context
 from app.services.knowledge import build_doc_context
@@ -52,18 +53,18 @@ async def chat(req: ChatRequest):
 
     try:
         memory_ctx = await build_memory_context(req.message, req.session_id, req.user_id)
-    except Exception as e:
-        pass
+    except Exception:
+        logger.exception("[Chat] build_memory_context failed")
 
     try:
         task_ctx = await get_task_context(req.user_id)
-    except Exception as e:
-        pass
+    except Exception:
+        logger.exception("[Chat] get_task_context failed")
 
     try:
         doc_ctx = await build_doc_context(req.message, req.user_id)
-    except Exception as e:
-        pass
+    except Exception:
+        logger.exception("[Chat] build_doc_context failed")
 
     web_triggers = ["search", "look up", "find", "what is", "who is", "latest", "news",
                     "current", "today", "how to", "price of", "when did", "where is"]

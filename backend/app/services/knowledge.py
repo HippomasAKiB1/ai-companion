@@ -91,8 +91,8 @@ async def ingest_document(filepath: Path, user_id: str, filename: str) -> dict:
             existing = col.get(where={"doc_id": doc_id})
             if existing and existing["ids"]:
                 col.delete(ids=existing["ids"])
-        except Exception:
-            pass
+        except Exception as e:
+            logger.exception("[Knowledge] existing document lookup/delete failed")
 
         return chunks, doc_id, now, text
         

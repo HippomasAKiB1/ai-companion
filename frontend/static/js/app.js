@@ -967,14 +967,9 @@ function initCompanionUI() {
     localStorage.setItem('utopia_voice_enabled', state.voiceEnabled);
     showToast(`Voice feedback ${state.voiceEnabled ? 'ON' : 'OFF'}`, 'amber');
   });
-
-  initWebSocket();
-  initViews();
-  initPlanner();
-  initChat();
-  startReminderPolling();
+  // Keep companion UI init lightweight; other initializers are called on DOMContentLoaded
   updateHeadline();
-});
+}
 
 // ══════════════════════════════════════════════════════════════
 //  STAGE 4 — INTELLIGENCE HUB
