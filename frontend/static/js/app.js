@@ -637,6 +637,9 @@ function startVoiceCall() {
   inputEl.value = ''; 
   state.callModeActive = true;
   state.voiceEnabled = true;
+  // Ensure Utopia uses female voice in call mode (persist preference)
+  state.voiceGender = 'female';
+  try { localStorage.setItem('utopia_voice_gender', 'female'); } catch (e) {}
 
   if (state.isListening && recognition) {
     recognition.stop();
@@ -695,8 +698,10 @@ async function tryParseSchedule(text) {
 function appendMessage(role, content, fileUrl = null) {
   const wrap=document.createElement('div'); wrap.className=`message ${role}`;
   const avatar=document.createElement('div'); avatar.className='msg-avatar';
-  avatar.innerHTML=role==='user'
-    ?`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`:'U';
+  // Use Nobara avatar image for Utopia messages, keep user icon as SVG
+  avatar.innerHTML = role === 'user'
+    ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`
+    : `<img src="/static/img/nobara_avatar.png" alt="Utopia">`;
   const body=document.createElement('div'); body.className='msg-body';
   const bubble=document.createElement('div'); bubble.className='msg-bubble'; 
   bubble.innerHTML=formatMessage(content);
@@ -722,7 +727,8 @@ function appendMessage(role, content, fileUrl = null) {
 
 function appendTyping() {
   const w=document.createElement('div'); w.className='message utopia typing-indicator';
-  w.innerHTML=`<div class="msg-avatar">U</div><div class="msg-body"><div class="msg-bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div></div>`;
+  // show image for typing avatar as well
+  w.innerHTML=`<div class="msg-avatar"><img src="/static/img/nobara_avatar.png" alt="Utopia"></div><div class="msg-body"><div class="msg-bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div></div>`;
   messagesEl.appendChild(w); scrollToBottom(); return w;
 }
 
