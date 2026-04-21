@@ -399,6 +399,59 @@ const HEADLINES = [
   "Your potential is endless. Where do we start?"
 ];
 
+// ══════════════════════════════════════════════════════════════════════
+// Theme toggle & persistence (Dark default, optional light theme)
+// Key: localStorage 'utopia-theme' (values: 'dark' | 'light')
+// Applies `.theme-light` on <html> when light theme is active.
+// ═════════════════════════════════════════════════════════════════════=
+function applyThemeClass(theme) {
+  const html = document.documentElement;
+  if (theme === 'light') html.classList.add('theme-light');
+  else html.classList.remove('theme-light');
+}
+
+function setTheme(theme) {
+  try {
+    localStorage.setItem('utopia-theme', theme);
+  } catch (e) {}
+  applyThemeClass(theme);
+  updateThemeToggleUI(theme);
+}
+
+function toggleTheme() {
+  const current = (localStorage.getItem('utopia-theme') === 'light') ? 'light' : 'dark';
+  const next = current === 'light' ? 'dark' : 'light';
+  setTheme(next);
+}
+
+function updateThemeToggleUI(theme) {
+  const btn = document.getElementById('themeToggle');
+  if (!btn) return;
+  if (theme === 'light') {
+    btn.textContent = '☀︎';
+    btn.setAttribute('aria-pressed', 'true');
+    btn.title = 'Light theme';
+  } else {
+    btn.textContent = '🌙';
+    btn.setAttribute('aria-pressed', 'false');
+    btn.title = 'Dark theme';
+  }
+}
+
+function initThemeToggle() {
+  // Apply saved theme (double-check) and wire up button
+  const saved = (localStorage.getItem('utopia-theme') === 'light') ? 'light' : 'dark';
+  applyThemeClass(saved);
+  updateThemeToggleUI(saved);
+
+  const btn = document.getElementById('themeToggle');
+  if (!btn) return;
+  btn.addEventListener('click', (e) => { e.preventDefault(); toggleTheme(); });
+}
+
+// Initialize theme UI after DOM is ready (script is loaded at end of body)
+try { initThemeToggle(); } catch (e) {}
+
 function updateHeadline() {
   const headlineEl = document.querySelector('.splash-title');
   if (!headlineEl) return;

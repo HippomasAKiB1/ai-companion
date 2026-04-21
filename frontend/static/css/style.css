@@ -26,6 +26,105 @@
   --header-h:   70px;
 }
 
+/* Semantic variables (map to existing dark-theme tokens by default)
+   These make it easy to provide a light theme override without touching layout. */
+:root {
+  --bg-primary:   var(--black);
+  --bg-surface:   var(--surface);
+  --bg-surface-2: var(--surface-2);
+  --bg-surface-3: var(--surface-3);
+
+  --card-bg:      var(--surface);
+
+  --text-primary:   var(--text);
+  --text-secondary: var(--text-2);
+  --text-muted:     var(--text-3);
+
+  --accent-color:    var(--teal);
+  --accent-dim:      var(--teal-dim);
+  --accent-glow:     var(--teal-glow);
+
+  --border-color:    var(--border);
+  --border-2-color:  var(--border-2);
+}
+
+/* Light theme overrides applied when `.theme-light` is present on <html> */
+.theme-light {
+  /* base backgrounds */
+  --black:      #f5f5f5; /* page background (soft off-white) */
+  --deep:       #f3f4f6;
+  --surface:    #ffffff; /* card backgrounds */
+  --surface-2:  #ffffff;
+  --surface-3:  #f3f4f6;
+
+  /* borders & text */
+  --border:     rgba(0,0,0,0.06);
+  --border-2:   rgba(0,0,0,0.08);
+  --text:       #1a1a1a; /* primary text */
+  --text-2:     #4b5563; /* secondary */
+  --text-3:     #6b7280; /* muted */
+
+  /* accent (brand) — keep same hue but slightly softened if needed */
+  --teal:       #2dd4bf;
+  --teal-dim:   rgba(45,212,191,0.12);
+  --teal-glow:  rgba(45,212,191,0.18);
+
+  /* semantic mapping */
+  --bg-primary:   var(--black);
+  --bg-surface:   var(--surface);
+  --bg-surface-2: var(--surface-2);
+  --bg-surface-3: var(--surface-3);
+
+  --card-bg:      var(--surface);
+
+  --text-primary:   var(--text);
+  --text-secondary: var(--text-2);
+  --text-muted:     var(--text-3);
+
+  --accent-color:  var(--teal);
+  --accent-dim:    var(--teal-dim);
+  --accent-glow:   var(--teal-glow);
+
+  --border-color:  var(--border);
+  --border-2-color:var(--border-2);
+
+  /* small element-level overrides for hard-coded translucent dark layers
+     (these ensure headers/overlays remain readable in light mode) */
+}
+
+/* Specific light-mode replacements for a few hard-coded translucent dark backgrounds */
+.theme-light .header { background: rgba(255,255,255,0.75); }
+.theme-light .kb-topbar { background: rgba(255,255,255,0.82); }
+.theme-light .call-overlay { background: rgba(255,255,255,0.96); }
+.theme-light .focus-overlay { background: rgba(255,255,255,0.98); }
+.theme-light .reminder-alert-inner { background: var(--surface); }
+
+/* Additional light-mode safe overrides for elements that used hard-coded dark translucent colors */
+.theme-light .sidebar { background: rgba(255,255,255,0.7); border-right:1px solid var(--border-color); }
+.theme-light .new-chat-btn { background: rgba(45,212,191,0.06); border:1px solid var(--accent-dim); color:var(--accent-color); }
+.theme-light .sidebar-list::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.06); }
+.theme-light .session-item:hover { background: rgba(0,0,0,0.03); color:var(--text-primary); }
+.theme-light .session-item.active { background: rgba(45,212,191,0.06); color:var(--accent-color); border-color: rgba(45,212,191,0.12); }
+.theme-light .session-delete:hover { background: rgba(248,113,113,0.06); color:var(--red); }
+
+.theme-light .prompt-card { background: rgba(255,255,255,0.9); border:1px solid var(--border-2-color); color:var(--text-secondary); }
+.theme-light .prompt-card:hover { background: var(--accent-dim); color:var(--text-primary); box-shadow: none; }
+
+.theme-light .splash-orb { background: radial-gradient(circle, rgba(45,212,191,0.06) 0%, transparent 70%); }
+.theme-light .start-call-btn { background: rgba(45,212,191,0.06); border:1px solid rgba(45,212,191,0.12); color:var(--accent-color); }
+.theme-light .start-call-btn:hover { background: rgba(45,212,191,0.12); box-shadow: 0 10px 30px rgba(0,0,0,0.06); }
+
+.theme-light .kb-suggestion { background: var(--surface); border:1px solid var(--border-2-color); color:var(--text-secondary); }
+.theme-light .kb-suggestion:hover { background: var(--accent-dim); color:var(--text-primary); box-shadow:none; }
+
+.theme-light .input-container { background: var(--surface); border:1px solid var(--border-2-color); }
+.theme-light .input-container:focus-within { box-shadow:0 0 0 3px rgba(45,212,191,0.06),0 20px 60px rgba(0,0,0,0.04); }
+.theme-light .message-input::placeholder { color:var(--text-muted); }
+
+.theme-light .reminder-alert { color:var(--text-primary); }
+
+
+
 html, body { height: 100%; background: var(--black); color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.65; overflow: hidden; }
 
 #bgCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; opacity: 0.55; }
